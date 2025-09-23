@@ -1,7 +1,7 @@
 module cli_crop_parameters!
     use mod_constants, only: sp, dp
     use mod_utility, only: seek_un, lower_case, string_to_integers, string_to_reals, split_string, count_element
-    use mod_parameters, only: simulation,parameters
+    use mod_parameters, only: simulation, parameters
     use mod_meteo, only: meteo_info
     use mod_crop_phenology
     use mod_system

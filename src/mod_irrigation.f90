@@ -193,12 +193,13 @@ module mod_irrigation
                 !             (info_spat%eff_met%mat) ! consider also efficiency
 
 !~             else where (bil2_old%tmm<bil2%RAWbig)       !all other crops
-            else where ((bil1_old%h_soil*pheno%RF_e + bil2_old%h_soil*pheno%RF_t) < bil2%h_raw_sup)       !all other crops
+            else where ((bil1_old%h_soil*pheno%RF_e + bil2_old%h_soil*pheno%RF_t) < bil2%h_raw_sup) !all other crops !%PS% note that h_raw_sup is a weighted average of both layers despite being in "bil2"
                 ! TODO: %AB% why only 2nd layer RAWbig?
                 where(bil1_old%h_soil <= info_spat%theta(1)%FC%mat*bil1_old%d_e*1000)!
                     h_irr_temp = ((info_spat%theta(1)%FC%mat*bil1_old%d_e*1000-bil1_old%h_soil)+ &!
                         & (info_spat%theta(2)%FC%mat*bil2%d_t*1000-bil2_old%h_soil))/(info_spat%eff_met%mat)
-                else where!
+                else where !%PS% Is this scenario (layer 2 dry enough to trigger irrigation, but layer 1 above FC) ever encountered?
+                           ! Even then, are we sure this is the best way to deal with it? Wouldn't a farmer just wait for the upper moisture to percolate?
                     h_irr_temp = (info_spat%theta(2)%FC%mat*bil2%d_t*1000-bil2_old%h_soil)/&
                         & (info_spat%eff_met%mat)
                 end where!

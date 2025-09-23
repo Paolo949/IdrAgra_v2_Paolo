@@ -40,7 +40,7 @@ module mod_grid!
         real(dp),dimension(:,:),pointer::mat!
     end type grid_r!
 
-    ! extention
+    ! extension
     type bound!
         type(grid_header_i)::header!
         integer::i_north,i_south,j_west,j_est!

@@ -129,7 +129,7 @@ module cli_simulation_manager!
         real(dp),dimension(info_spat%domain%header%imax,info_spat%domain%header%jmax)::fc ! cover fraction - %RR%
         real(dp),dimension(info_spat%domain%header%imax,info_spat%domain%header%jmax)::a_loss, b_loss, c_loss, f_interception ! application losses model
         real(dp),dimension(info_spat%domain%header%imax,info_spat%domain%header%jmax)::h_irr_sum, h_bypass
-        
+
         !! TDx
         real(dp),dimension(info_spat%domain%header%imax,info_spat%domain%header%jmax,pars_TDx%temp%n_ind)::tot_deficit      ! TDx sum
         integer,dimension(2)::unit_deficit
@@ -763,7 +763,7 @@ module cli_simulation_manager!
                                                 wat_bal2_old%t_soil*1000*(wat_bal2_old%d_t-wat_bal2%d_t)!
                     end where!
 
-                    pheno%p_day = pheno%p + 0.04*(5.-(wat_bal1_old%h_eva_pot + wat_bal1_old%h_transp_pot + wat_bal2_old%h_transp_pot))!
+                    pheno%p_day = pheno%p + 0.04*(5.-(wat_bal1_old%h_eva_pot + wat_bal1_old%h_transp_pot + wat_bal2_old%h_transp_pot)) ! %PS% Shouldn't this be based on actual et?
                     ! pheno%pday amendment if pday values are not in its range [0.1 ; 0.8]
                     where (pheno%p_day <0.1) pheno%p_day=0.1
                     where (pheno%p_day >0.8) pheno%p_day=0.8 ! TODO: larger values will be permitted in order to consider stress irrigation
@@ -817,7 +817,7 @@ module cli_simulation_manager!
                     & .and. (pars%sim%start_simulation%day > 1 .or. pars%sim%start_simulation%month > 1)) then
                     call create_meteo_matrices(info_meteo,dir_meteo,meteo_weight,meteo,info_spat%domain,&
                         & doy + pars%sim%start_simulation%doy - calc_doy(1, 1, pars%sim%start_simulation%year),&
-                        & pars%sim%res_canopy(y))
+                        & pars%sim%res_canopy(y)) ! this also initializes weather variables (e.g. T_ave) as 0: meteo = 0.0D0
                 else
                     call create_meteo_matrices(info_meteo,dir_meteo,meteo_weight,meteo,info_spat%domain,doy,pars%sim%res_canopy(y))
                 end if
@@ -950,7 +950,7 @@ module cli_simulation_manager!
                 
                 !end if ! end check irrigation season
 
-                ! calculate intercetion according to the Von Hoyningen-Huene and Braden model 
+                ! calculate interception according to the Von Hoyningen-Huene and Braden model 
                 ! consider both precipitation and above canopy irrigation
                 wat_bal1%h_interc = calc_interception(meteo%p+h_irr_sum * f_interception, pheno)
                 wat_bal1%h_eff_rain = net_precipitation(meteo%p+h_irr_sum * f_interception, wat_bal1%h_interc)
@@ -971,12 +971,10 @@ module cli_simulation_manager!
                 ! the gross available water is the sum of precipitation and above canopy irrigation
                 wat_bal1%h_gross_av_water = meteo%p + h_irr_sum*f_interception
 
-                ! the net available precipitation is the net precipitation + ponding
+                ! the net available precipitation is the net precipitation
                 wat_bal1%h_net_av_water = wat_bal1%h_eff_rain ! + wat_bal1_old%h_pond %CG% 2024-03-29 removed
-                !wat_bal1%h_net_av_water = wat_bal1%h_eff_rain  + wat_bal1_old%h_pond
 
-                
-                ! calculate the runoff with the CN model
+                ! calculate the runoff with the CN model (and adds the remaining amount to h_net_av_water)
                 call CN_runoff(wat_bal1%h_gross_av_water, wat_bal1%h_net_av_water, &
                     & h_irr_sum*(1-f_interception), info_spat%domain, pheno, &
                     & wat_bal1%h_runoff, out_cn_day, pars%sim%lambda_cn)
@@ -989,7 +987,7 @@ module cli_simulation_manager!
                     ! calculate the precipitation and infiltration hourly distribution
                     where (info_spat%domain%mat /= info_spat%domain%header%nan)
                         wat_bal_hour%esten%h_eff_rain = wat_bal1%h_eff_rain*pars%f_eff_rain(hour)
-                        wat_bal_hour%esten%h_inf  = wat_bal1%h_net_av_water*pars%f_eff_rain(hour)
+                        wat_bal_hour%esten%h_inf  = wat_bal1%h_net_av_water*pars%f_eff_rain(hour) ! f_eff_rain is currently always 1? %PS%
                     end where
                     ! calculate parameters for evaporation that remain constant during the day
                     if(hour==1) then
@@ -1000,15 +998,17 @@ module cli_simulation_manager!
                         wat_bal_hour%esten%h_inf = wat_bal_hour%esten%h_inf + wat_bal1_old%h_pond
                     end if
                     
-                    ! compute water balance for each cells
+                    ! compute water balance for each cell
                     do j=1, size(info_spat%domain%mat,2)
                         do i=1,size(info_spat%domain%mat,1)
                             if(info_spat%domain%mat(i,j)/=info_spat%domain%header%nan)then!
                                 ! %RR%: add k_r
-                                ! water balance for the evaporative layer
-                                call water_balance_evap_lay(h_irr(i,j, info_spat%irr_meth_id%mat(i,j)) * &
-                                    & pars%irr%met(info_spat%irr_meth_id%mat(i,j))%freq(hour)  &
-                                    & * (1-pars%irr%met(info_spat%irr_meth_id%mat(i,j))%f_interception), &
+                                ! water balance for the evaporative layer                                  ! %PS%:
+                                call water_balance_evap_lay(h_irr(i,j, info_spat%irr_meth_id%mat(i,j)) * & ! the first three lines can be summarized as h_irr * freq(hour) * (1-f_interception)
+                                    & pars%irr%met(info_spat%irr_meth_id%mat(i,j))%freq(hour)  &           ! This means that "net irrigation" only refers to below-canopy irrigation.
+                                    & * (1-pars%irr%met(info_spat%irr_meth_id%mat(i,j))%f_interception), & ! above canopy irrigation is added to rain before the hourly loop.
+                                                                                                           ! As a side effect, this means that freq(hour) has no effect in sprinkler irrigation
+                                                                                                           ! (where f_interception = 1): irrigation is distributed uniformly in the 24 hours.
                                     & wat_bal_hour%inten%h_soil1(i,j), wat_bal_hour%esten%h_inf(i,j), &
                                     & wat_bal_hour%esten%h_eva(i,j), wat_bal_hour%esten%h_eva_pot(i,j), &
                                     & wat_bal_hour%esten%h_perc1(i,j), wat_bal_hour%inten%h_pond0(i,j), wat_bal_hour%esten%h_pond(i,j), &
@@ -1019,7 +1019,7 @@ module cli_simulation_manager!
                                     & wat%wat1_rew(i,j), wat%layer(1)%h_sat(i,j), wat%layer(1)%h_fc(i,j), &
                                     & wat%layer(1)%h_wp(i,j), wat%layer(1)%h_r(i,j), &
                                     & info_spat%k_sat(1)%mat(i,j), info_spat%fact_n(1)%mat(i,j), &
-                                    & wat_bal_hour%n_iter1(i,j), esp_perc(i,j,1), wat_bal_hour%n_max1(i,j),doy)
+                                    & wat_bal_hour%n_iter1(i,j), esp_perc(i,j,1), wat_bal_hour%n_max1(i,j), doy)
                                     
                                 ! water balance for the transpirative layer
                                 call water_balance_transp_lay(wat_bal_hour%inten%h_soil2(i,j), wat_bal_hour%esten%h_transp_act2(i,j), &!
@@ -1196,8 +1196,7 @@ module cli_simulation_manager!
                         end do
                     end do
                 end if
-                
-                    
+
                 ! calculate transpiration deficit index
                 if (trim(pars_TDx%mode)/="none") then
                     call sum_TD(wat_bal1%h_transp_act+wat_bal2%h_transp_act,wat_bal1%h_transp_pot+wat_bal2%h_transp_pot,pheno%k_cb,n_day,y,TD)
@@ -1222,7 +1221,6 @@ module cli_simulation_manager!
                     & pars%sim%mode,pars%sim%f_out_cells,debug) !! %RR% fw_old
                     
                 ! save output files by step
-                
                 if(out_asc .eqv. .true.)then!
                     if (pars%sim%step_out == 0) then
                         call write_outputs_by_step (doy, meteo, h_irr_sum, wat_bal1, wat_bal2, &
@@ -2010,14 +2008,17 @@ module cli_simulation_manager!
             h_rain_net = meteo%P - calc_interception(meteo%p, pheno)
 
             V_eva = max(zero_mat, (balance1_mat%h_soil - wat%layer(1)%h_wp ))
-            TEW = wat%layer(1)%h_sat - wat%layer(1)%h_wp
+            TEW = wat%layer(1)%h_sat - wat%layer(1)%h_wp ! %PS% this is not FAO56 approach, where TEW = h_fc - 0.5*h_wp
+                                                         ! At the same time, this TEW is not used in evaporation calculation,
+                                                         ! , but only in fw reduction after rain when fw_irr < 1.
+                                                         ! Then, consider giving it a different name.
 
             WHERE(h_irr_sum/=0 .and. meteo%P>= h_rain_lim) !!
                 fw_day = (fw_irr * h_irr_net+ fw_rain * h_rain_net)/(h_irr_net + h_rain_net)
             ELSE WHERE(h_irr_sum/=0)
                 fw_day = fw_irr
             eLSE WHERE (meteo%P>= h_rain_lim) !
-                fw_day = fw_rain
+                fw_day = fw_rain ! %PS% with fw_rain being == 1.0
             ELSE WHERE
                 fw_day = fw_old
             END WHERE
@@ -2029,7 +2030,7 @@ module cli_simulation_manager!
                 &                         (V_eva + min(V_eva + h_irr_net, TEW))
             END WHERE
 
-            ! FAO56 eq. 23
+            ! FAO56 eq. 23 %PS% (eq. 72?)
             ! Kc_max is the upper limit for evaporation and transpiration
             ! linked to the available energy (it ranges from 1.05 to 1.30) [-]!
             ! after the precipitation or irrigation event
@@ -2039,7 +2040,7 @@ module cli_simulation_manager!
             
             ! FAO56 eq. 76
             ! few  =  exposed and wetted soil fraction [-] !
-            ! the evaporation depends from the weetted surface and it is greater with higher fraction of bare soil
+            ! the evaporation depends from the wetted surface and it is greater with higher fraction of bare soil
             where(pheno%f_c<0.)!
                 ! fc calculated with equation 76 [FAO56 p.149] unless it isn't an input %RR%
                 WHERE(pheno%k_cb<=kc_min)
@@ -2055,6 +2056,7 @@ module cli_simulation_manager!
 
             ! FAO56 eq. 75
             wat%few=min(1-fc,fw_day)!
+
             !(3) Kr!
             wat%wat1_rew=wat%layer(1)%h_fc-wat%layer(1)%rew ! water content at REW
         end where!
@@ -2102,7 +2104,7 @@ module cli_simulation_manager!
             wat%layer(1)%h_sat = 1000*theta(1)%sat%mat*d_e            ! water soil content at saturation [mm] %AB%
             wat%layer(1)%h_r   = 1000*theta(1)%r%mat*d_e              ! water soil content at residual humidity [mm]
             wat%layer(1)%rew = ((theta(1)%fc%mat - 0.5*theta(1)%wp%mat)*0.4)*1000*d_e!
-            where (cn_class ==7 .and. k_cb>0) ! %AB% rice in crop season
+            where (cn_class == 7 .and. k_cb > 0) ! %AB% rice in crop season
                 wat%layer(2)%h_wp=1000*theta2_rice%theta2_WP*d_t     ! water soil content at WP [mm]
                 wat%layer(2)%h_fc=1000*theta2_rice%theta2_FC*d_t     ! water soil content at FC [mm]
                 wat%layer(2)%h_sat=1000*theta2_rice%theta2_SAT*d_t   ! water soil content at saturation [mm] %AB%

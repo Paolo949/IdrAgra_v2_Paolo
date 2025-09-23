@@ -29,7 +29,6 @@ program main!
     integer,dimension(8)::t_start,t_stop!
     integer :: errorflag!
     character(len = 255) :: filename = 'idragra_parameters.txt'
-    
     character(len=50) :: arg
     integer :: i
     ! default settings

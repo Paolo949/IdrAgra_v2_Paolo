@@ -90,7 +90,7 @@ module mod_parameters!
         logical :: f_cap_rise                       ! if true, capillary rise is calculated
         logical :: f_shapearea                      ! if true, use shapes area (for vectorialization)
         logical :: f_irandom                        ! if true, use user defined random values
-        integer :: n_ws                             ! maximum number of weather station
+        integer :: n_ws                             ! maximum number of weather stations
         integer :: start_irr_season                 ! start irrigation season [doy]
         integer :: end_irr_season                   ! end irrigation season [doy]
         integer :: n_irr_meth                       ! number of irrigation methods

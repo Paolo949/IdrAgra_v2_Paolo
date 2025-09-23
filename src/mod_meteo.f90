@@ -142,7 +142,7 @@ module mod_meteo!
                     call days_x_month(calendario,sim%start_year+k-1)!
                 end if
                 sim%year_step(k)=sum(calendario)!
-            else ! the last year fo the dataset could be uncompleted 
+            else ! the last year of the dataset could be uncompleted 
                 sim%year_step(k)=gg_count-sum(sim%year_step)!
             end if!
         end do!
@@ -186,7 +186,7 @@ module mod_meteo!
         line = 0; tablestart = 0
         dir=trim(sim%meteo_path)
         errorflag=0!
-        call seek_un( ErrorFlag, free_unit) ! search for free unit
+        call seek_un(ErrorFlag, free_unit) ! search for free unit
         filemeteo_name=trim(sim%ws_list_fn)
 
         open( unit = free_unit, file = filemeteo_name, status = 'old', action="read", iostat = ios )!

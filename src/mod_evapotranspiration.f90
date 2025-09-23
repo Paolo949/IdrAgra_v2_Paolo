@@ -39,11 +39,12 @@ module mod_evapotranspiration
 
     end subroutine
 
-    subroutine evaporation(h_soil, h_rew, h_wp, k_c_max, few, k_e_act, k_cb,h_et0,h_eva,h_eva_pot,k_r)
-        ! evaporation (daily calculation)
+    subroutine evaporation(h_soil, h_rew, h_wp, k_c_max, few, k_e_act, k_cb, h_et0, h_eva, h_eva_pot, k_r)
+        ! evaporation (daily calculation)  %PS% ?? This is used in hourly cycle, not daily
     
         real(dp), intent(in)::h_soil            ! soil water content [mm]
-        real(dp), intent(in)::h_rew             ! ready evaporable water [mm]
+        real(dp), intent(in)::h_rew             ! ready evaporable water [mm] ! %PS% do not confuse with FAO's definition of REW
+                                                                              ! here, h_rew = h_fc - REW_fao --> h_rew /= REW_fao
         real(dp), intent(in)::h_wp              ! water content in 1st layer at wilting point [mm]
         real(dp), intent(in)::k_c_max           ! upper limit on evaporation [-]
         real(dp), intent(in)::few               ! exposed and wetted soil fraction [-]
@@ -63,8 +64,8 @@ module mod_evapotranspiration
             k_r=0
         end if
     
-        !Original equation!   k_e_act=min(k_r*(k_c_max-k_cb),few*k_c_max)  ! FAO56 eq. 71
-        !Original equation!   k_e_pot=min((k_c_max-k_cb),few*k_c_max) ! Kr = 1 in potential conditions
+        !Original equation!   k_e_act=min(k_r * (k_c_max-k_cb), few * k_c_max)  ! FAO56 eq. 71
+        !Original equation!   k_e_pot=min((k_c_max-k_cb), few * k_c_max) ! Kr = 1 in potential conditions
     
         k_e_act = few * k_r * (k_c_max-k_cb) ! %RR%: new approach
         k_e_pot = few * (k_c_max-k_cb) ! %RR%: new approach

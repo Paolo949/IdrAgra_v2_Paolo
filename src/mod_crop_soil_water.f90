@@ -146,7 +146,7 @@ module mod_crop_soil_water
         & k_e, k_r,k_stress_dry, k_stress_sat, hks, kc_max, few, rf_e, h_rew, h_sat, h_fc, h_wp, h_r, & !RR: add kr
         & k_sat, fatt_n, n_iter1, adj_perc_par, mmax, doy)
         ! water balance of the evapotranspirative layer
-        ! recursive: time is divided by 2 in case solution not found
+        ! recursive: time is divided by 2 in case solution not found (i.e. steady state is not reached)
         
         real(dp), intent(in)::h_net_irr    ! net irrigation (not intercepted) [mm] - (sub)hourly
         real(dp), intent(in)::k_cb         ! base crop coefficient [-]
@@ -154,7 +154,8 @@ module mod_crop_soil_water
         real(dp), intent(in)::h_inf        ! infiltration [mm] - (sub)hourly
         real(dp), intent(in)::kc_max       ! maximum value of Kc after irrigation or precipitation [-]
         real(dp), intent(in)::few          ! wetted soil surface ratio [-]
-        real(dp), intent(in)::h_rew        ! residual water storage at REW [mm]
+        real(dp), intent(in)::h_rew        ! residual water storage at REW [mm] %PS% note! This does not represent REW as defined by FAO
+                                                                                ! here, h_rew = h_fc - REW              --> h_rew /= REW
         real(dp), intent(in)::h_sat        ! water storage at saturation [mm]
         real(dp), intent(in)::h_fc         ! water storage at field capacity [mm]
         real(dp), intent(in)::h_wp         ! water storage at wilting point [mm]
@@ -164,7 +165,7 @@ module mod_crop_soil_water
         real(dp), intent(in)::adj_perc_par ! factor that takes into account irrigation method and days spent from last irrigation [-]
         real(dp), intent(in)::p_day        ! deplection fraction adjusted for meteorological conditions [-]
         real(dp), intent(in)::rf_e         ! fraction of active roots in evaporative layer [mm]
-        integer,intent(in)::doy            ! doy for debug 
+        integer,intent(in)::doy            ! doy for debug
         !
         real(dp), intent(inout)::h_soil1   ! soil water content of the layer [mm] - (sub)hourly
         real(dp), intent(inout)::h_pond0   ! ponding height at the beginning of the step [mm]
@@ -216,36 +217,36 @@ module mod_crop_soil_water
             !
             h_pond = 0
             ! surplus check: compare the WB solution with the maximum capacity of the soil layer
-            if(h_soil_new>=h_sat)then
-                h_pond = h_soil_new-h_sat ! put surplus to the surface (ponding)
+            if (h_soil_new>=h_sat) then
+                h_pond = h_soil_new - h_sat ! put surplus to the surface (ponding)
                 h_soil_new = h_sat
-            else if(h_soil_new<=(0.5*h_wp)) then
-                h_perc1 = h_perc1 + (h_soil_new-(0.5*h_wp)) ! reduce percolation volume to set v_soil_new = 0.5 * 0.5_wp
+            else if(h_soil_new<=(0.5*h_wp)) then !%PS% is this needed? if h_soil < h_wp there is no transpiration and negligible percolation
+                h_perc1 = h_perc1 + (h_soil_new-(0.5*h_wp)) ! reduce percolation volume to set v_soil_new = 0.5 * h_wp
                 h_soil_new = 0.5*h_wp
                 ! TODO: what if not enough water?
-            ! TODO: %CG%: when v_soil_new > v_fc --> v_perc1 = v_soil_new -v_fc
+            ! TODO: %CG%: when v_soil_new > v_fc --> v_perc1 = v_soil_new - v_fc
             end if
             !
             ! check solution convergence
             h_delta = abs(h_soil_new-h_soil_old)
             if(h_delta<=converg) exit
-            h_soil_mean = ((h_soil_new + h_soil_old) * 0.5 + h_soil0) * 0.5
+            h_soil_mean = ((h_soil_new + h_soil_old) * 0.5 + h_soil0) * 0.5 ! The final h_soil will (always?) be somewhere between new and old
             h_soil_old = h_soil_new
         end do
         
-        ! if no convergence
+        ! if no convergence after n_max iterations
         if(n == n_max + 1) then
             m = mmax        ! save the counter
             mmax = mmax + 1 ! update the counter
             h_eva_act = 0
             h_eva_pot = 0
             h_perc1 = 0
-            n = 0 ! store the number of cycles inside the convergence loop
+            n = 0 ! stores the number of cycles inside the new convergence loop
             
-            do k=1, k_max
+            do k=1, k_max ! if k_max = 2, the cycle is run at 30 minutes and then 15 minutes if a converging solution isn't found
                 call water_balance_evap_lay(h_net_irr/k_max, h_soil1, h_inf/k_max, h_eva_act_m, h_eva_pot_m, h_perc1_m, h_pond_i, h_pond, &
                     & h_transp_act_m, h_transp_pot_m, k_cb, p_day, h_et0/k_max, k_e, k_r,k_s_dry_m,k_s_sat_m, hks_m, kc_max, few, rf_e, & ! RR: add k_r
-                    & h_rew, h_sat, h_fc, h_wp, h_r, k_sat/k_max , fatt_n, n_iter1, adj_perc_par, mmax,doy)
+                    & h_rew, h_sat, h_fc, h_wp, h_r, k_sat/k_max , fatt_n, n_iter1, adj_perc_par, mmax, doy)
 
                 h_pond_i = h_pond
                 h_eva_act = h_eva_act + h_eva_act_m

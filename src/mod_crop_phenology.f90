@@ -75,10 +75,10 @@ module mod_crop_phenology
         real(dp),dimension(:,:),pointer::k_cb_high
         real(dp),dimension(:,:),pointer::wp_adj
         real(dp),dimension(:,:),pointer::p_day
-        real(dp),dimension(:,:),pointer::k_cb_old           ! k_cb of previous day
+        real(dp),dimension(:,:),pointer::k_cb_old      ! k_cb of previous day
         integer,dimension(:,:),pointer::n_crop_in_year
-        integer,dimension(:,:),pointer::pheno_idx           ! phenological stage index
-        real(dp),dimension(:,:),pointer::r_stress           ! plant resistance to (water) stress
+        integer,dimension(:,:),pointer::pheno_idx      ! phenological stage index
+        real(dp),dimension(:,:),pointer::r_stress      ! plant resistance to (water) stress ! %PS% seems silenced (always == 0) currently
     end type crop_pars_matrices!
 
     type crop_matrices

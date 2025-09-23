@@ -4,7 +4,6 @@ module mod_runoff
     ! use mod_parameters, only: pond ! NOT USED
     use mod_crop_phenology, only: crop_pars_matrices
     use mod_common, only: moisture
-    
     implicit none
 
     type output_cn!
@@ -20,7 +19,6 @@ module mod_runoff
         integer::jj                    ! table CN index - hydrological condition (1=good, 2=fair, 3=poor)
         integer::ii                    ! table CN index - hydrological class (1=A, 2=B, 3=C, 4=D)
     end type output_cn!
-
 
     contains!
     
@@ -55,16 +53,15 @@ module mod_runoff
         gross_av_water=h_irr+gross_av_water
     end subroutine CN_runoff!
 
-    
     subroutine CN_table(tab_CN2, tab_CN3,hydr_cond,cn,cn_day,cn_day_out,domain,hydr_grp, &!
-        & slope, cn_out,theta,t_soil1,t_soil2)!
+        & slope, cn_out,theta,t_soil1,t_soil2)
         ! CN model
         implicit none!
         ! Input
         real(dp),dimension(:,:,:),intent(in)::tab_CN2, tab_CN3
         type(grid_i),intent(in)::domain                                    ! simulation domain
         type(grid_i),intent(in)::hydr_grp                                  ! hydrological group [-] [integer, 1-4 - corresponds to A-D classes]
-        type(grid_i),intent(in)::hydr_cond                                 ! hydrological condition [-] [integer, 1-3]
+        type(grid_i),intent(in)::hydr_cond                                 ! hydrological condition [-] [integer, 1-3 - good, fair, poor classes]
         real(dp), dimension(:,:),intent(in)::slope                         ! slope [100*m/m]
         integer,dimension(:,:),intent(in)::cn!
         integer,dimension(:,:),intent(in)::cn_day!
@@ -84,16 +81,16 @@ module mod_runoff
         real(dp),dimension(size(domain%mat,1),size(domain%mat,2))::t_wp            ! moisture content at wilting point
         real(dp),dimension(size(domain%mat,1),size(domain%mat,2))::t_fc            ! moisture content at field capacity
         real(dp),dimension(size(domain%mat,1),size(domain%mat,2))::t_sat           ! moisture content at saturation
-        real(dp),dimension(size(domain%mat,1),size(domain%mat,2))::t_amc2          ! moisture content at AMCII
+        real(dp),dimension(size(domain%mat,1),size(domain%mat,2))::t_amc2          ! moisture content at AntecedentMoistureConditionII
         real(dp),dimension(size(domain%mat,1),size(domain%mat,2))::t_act           ! actual moisture content
         ! Setting moisture contents
         t_wp=0.;t_fc=0.;t_sat=0.;t_amc2=0.;!
         where(domain%mat/=domain%header%nan)!
-            t_wp=theta(1)%wp%mat+theta(2)%wp%mat!
-            t_fc=theta(1)%fc%mat+theta(2)%fc%mat!
-            t_sat=theta(1)%sat%mat+theta(2)%sat%mat!
-            t_amc2=t_wp+(2.0/3.0)*(t_fc-t_wp)!
-            t_act=t_soil1+t_soil2!
+            t_wp=theta(1)%wp%mat!  %PS% EDITED! Previously t_wp = theta(1)+theta(2), and so on.
+            t_fc=theta(1)%fc%mat!  ...
+            t_sat=theta(1)%sat%mat!...
+            t_amc2=t_wp+(2.0/3.0)*(t_fc-t_wp)
+            t_act=t_soil1!         ...
         end where!
         ! CN Table
         tab_cn2_slope=0.!
@@ -112,12 +109,12 @@ module mod_runoff
                     k = cn(i,j)!
 
                     ! Hydrological condition - jj-index:
-                    ! 1 - good; 2 - fair; 3 - poor
-                    jj = hydr_cond%mat(i,j)
+                    ! 1 - good; 2 - fair; 3 - poor  ! %PS% this is not always true! - in the table (see mod_constants), 
+                                                    ! for some crops only 1 and 2 are present. There, 2 stands for poor.
+                    jj = hydr_cond%mat(i,j) ! %PS% received from input file; currently always == 1
 
                     ! Hydrological group - ii-index
                     ii=hydr_grp%mat(i,j)!
-
                     ! Slope adjustment - not calculated for rice
                     call adjust_cn_by_slope(tab_CN2,tab_CN3,slope(i,j),tab_cn2_slope)!
                     ! Crop Residue Cover (k==1), Meadow (k==5) and Fallow (k==8): hydrological condition is not taken into account (jj=1)
@@ -131,17 +128,10 @@ module mod_runoff
                     ! Phenological adjustment - not calculated for rice
                     ! Rice (k==7): CN method is not taken into account when on field
                     call adjust_cn_by_pheno(cn_day(i,j),tab_cn2_slope(1,1,ii),cn2(i,j),cn2_day(i,j),k)     ! %AB% tab_CN2_slope(1,1,ii)=Crop Residue Cover CN2
-
                     ! Soil moisture content adjustment
                     ! CN1 & CN3
                     cn1_day(i,j)=cn2_day(i,j)-((20.*(100.-cn2_day(i,j)))/(100.-cn2_day(i,j)+exp(2.533-0.0636*(100.-cn2_day(i,j)))))!
-                    ! %EAC% limit lower value
-                    cn1_day(i,j) = max(cn1_day(i,j), .4 * cn2_day(i,j))
-                    
                     cn3_day(i,j)=cn2_day(i,j)*exp(0.00673*(100.-cn2_day(i,j)))!
-                    ! %EAC% limit upper value
-                    cn3_day(i,j) = min(cn3_day(i,j), 100.0D0)
-                                        
                     ! Soil moisture content CN
                     call adjust_cn_by_moisture(cn_day_out(i,j),cn1_day(i,j),cn2_day(i,j),cn3_day(i,j), &!
                         & t_wp(i,j),t_fc(i,j),t_sat(i,j),t_amc2(i,j),t_act(i,j))!
@@ -151,7 +141,7 @@ module mod_runoff
                     cn_out(i,j)%tab_cn2_baresoil=tab_cn2_slope(1,1,ii)!
                     cn_out(i,j)%k=k!
                     cn_out(i,j)%jj=jj!
-                    cn_out(i,j)%jj=ii!
+                    cn_out(i,j)%ii=ii!
                     cn_out(i,j)%tab_cn2_slope=cn2(i,j)
                     cn_out(i,j)%cn1_day=cn1_day(i,j)!
                     cn_out(i,j)%cn2_day=cn2_day(i,j)!
@@ -162,7 +152,7 @@ module mod_runoff
             end do!
         end do!
     end subroutine CN_table!
-    !
+
     subroutine adjust_cn_by_slope(tab_CN2,tab_CN3,slope,tab_CN2_slope)!
         !slope CN adjustment
         implicit none!
@@ -180,12 +170,11 @@ module mod_runoff
             end do!
         end do!
     end subroutine adjust_cn_by_slope
-    !
+
     subroutine adjust_cn_by_pheno(cn_day,tab_CN2_slope,cn2,cn2day,k)!
         !phenological phase CN adjustment
-        implicit none!
         integer,intent(in)::cn_day!
-        real(dp),intent(in)::tab_CN2_slope!
+        real(dp),intent(in)::tab_CN2_slope! %PS%: tab_CN2_slope is a constant: tab_cn2_slope(1,1,ii) = 74 or 83 or 88 or 90 (depending on soil hydrological group)
         real(dp),intent(in)::cn2!
         real(dp),intent(out)::cn2day!
         integer,intent(in)::k
@@ -197,7 +186,16 @@ module mod_runoff
                 if (k==5 .or. k==6 .or. k==9) then  ! Meadow (k==5), Orchard (k==6) and Wood (k==9): soil cover is not taken into account
                     cn2day=cn2
                 else
-                    cn2day=2.*cn2-tab_CN2_slope!
+                    cn2day=2.*cn2 - tab_CN2_slope! %PS%:
+                                                    ! soil A, grains    CNgood = 61, CNpeak = 2*61-74 = 48.0 --> reduction = 13
+                                                    ! soil D, grains    CNgood = 84, CNpeak = 2*84-90 = 78.0 --> reduction = 6
+                                                    ! soil A, row crops CNgood = 65, CNpeak = 2*65-74 = 56.0 --> reduction = 9
+                                                    ! soil D, row crops CNgood = 86, CNpeak = 2*86-90 = 82.0 --> reduction = 4
+                                                    ! Normally, differences in phenology are accounted for using "hydrologic condition" (good/fair/poor), which here is always 1 --> good)
+                                                        ! from poor to good condition, there is usually a 1-3 point difference
+                                                    ! Here, adjustment is based on 0-1-2 values, with 0--> CN for bare soil, 1--> CN for crop good condition, 2--> CN furtherly reduced
+                                                        ! CN reduction going from case 1 to case 2 are sometimes very high!
+                                                    ! if runoff is overestimated, consider adjusting Initial abstractions instead of CN itself
                 endif
             case default
                 print *, "Error in phenological parameters (CN)"
@@ -207,10 +205,9 @@ module mod_runoff
     !
     subroutine adjust_cn_by_moisture(cn,cn1,cn2,cn3,swp,sfc,ssat,sfcwp,st)!
         !moisture content CN adjustment
-        implicit none!
         real(dp),intent(inout)::cn!
         real(dp),intent(in)::cn1,cn2,cn3!
-        real(dp),intent(in)::swp,sfcwp,sfc,ssat,st ! moisture content: WP, AWCII, FC, saturation, actual [mm]
+        real(dp),intent(in)::swp,sfcwp,sfc,ssat,st ! moisture content: WP, AWCII, FC, saturation, actual [mm]*NO! THIS IS m3/m3! %PS%
         real(dp),parameter::cn4=95.d0!
         !
         if (st <= swp) then
@@ -225,6 +222,5 @@ module mod_runoff
             cn=cn4
         end if!
     end subroutine adjust_cn_by_moisture!
-
 
 end module

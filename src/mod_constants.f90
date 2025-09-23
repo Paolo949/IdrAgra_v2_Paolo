@@ -35,7 +35,7 @@ module mod_constants
         &     1.0/24.0,&
         &     1.0/24.0,&
         &     1.0/24.0/)
-    real(dp),dimension(24),parameter :: cost_fet0 =  &
+    real(dp),dimension(24),parameter :: cost_fet0 =  & ! %PS% Reference for these values? Why night-time local peak (3 am)? %PS%
         &   (/0.001784677,&
         &     0.001640849,&
         &     0.002308392,&
@@ -65,20 +65,22 @@ real(dp),dimension(24),parameter :: cost_hrs =  (/1,2,3,4,5,6,7,8,9,10,11,12,13,
 
     ! %EAC%: add CN values for 72% impervious area 
     ! TODO: set CN externally
+
+        ! %PS%: these values differ slightly from most values found online + those used in SWAT. Check source!
     integer, dimension(10,3,4), parameter:: tabCN = reshape( & ! CN2 table
-        & (/74, 65, 61, 58, 30, 32, 99, 77, 25, 81, &    ! # (i,1,1)
-        &    0, 72, 65, 66,  0, 43,  0,  0, 36, 0, &    ! # (i,2,1)
-        &    0,  0,  0,  0,  0, 57,  0,  0, 45, 0, &    ! # (i,3,1)
-        &   83, 75, 73, 72, 58, 58, 99, 86, 55, 88, &    ! # (i,1,2)
-        &    0, 81, 76, 77,  0, 65,  0,  0, 60, 0, &    ! # (i,2,2)
-        &    0,  0,  0,  0,  0, 73,  0,  0, 66, 0, &    ! # (i,3,2)
-        &   88, 82, 81, 81, 71, 72, 99, 91, 70, 91, &    ! # (i,1,3)
-        &    0, 88, 84, 85,  0, 76,  0,  0, 73, 0, &    ! # (i,2,3)
-        &    0,  0,  0,  0,  0, 82,  0,  0, 77, 0, &     ! # (i,3,3)
-        &   90, 86, 84, 85, 78, 79, 99, 94, 77, 93, &    ! # (i,1,4)
-        &    0, 91, 88, 89,  0, 82,  0,  0, 79, 0, &    ! # (i,2,4)
-        &    0,  0,  0,  0,  0, 86,  0,  0, 83, 0 /), &  ! # (i,3,4)
-        & (/10,3,4/))                                 ! final form
+        & (/74, 67, 63, 58, 30, 32, 99, 77, 25, 81, &    ! # (i,1,1)
+        &    0, 72, 65, 66,  0, 43,  0,  0, 36,  0, &    ! # (i,2,1)
+        &    0,  0,  0,  0,  0, 57,  0,  0, 45,  0, &    ! # (i,3,1)
+        &   83, 78, 75, 72, 58, 58, 99, 86, 55, 88, &    ! # (i,1,2)
+        &    0, 81, 76, 77,  0, 65,  0,  0, 60,  0, &    ! # (i,2,2)
+        &    0,  0,  0,  0,  0, 73,  0,  0, 66,  0, &    ! # (i,3,2)
+        &   88, 85, 83, 81, 71, 72, 99, 91, 70, 91, &    ! # (i,1,3)
+        &    0, 88, 84, 85,  0, 76,  0,  0, 73,  0, &    ! # (i,2,3)
+        &    0,  0,  0,  0,  0, 82,  0,  0, 77,  0, &    ! # (i,3,3)
+        &   90, 89, 87, 85, 78, 79, 99, 94, 77, 93, &    ! # (i,1,4)
+        &    0, 91, 88, 89,  0, 82,  0,  0, 79,  0, &    ! # (i,2,4)
+        &    0,  0,  0,  0,  0, 86,  0,  0, 83,  0/), &  ! # (i,3,4)
+        & (/10,3,4/))                                     ! final form
         ! columns (1° number):  Cover type:        
                 ! 1 - Crop Residue Cover; 2 - Row crops; 3 - Small grain
                 ! 4 - Close-seeded or broadcast legumes or rotation meadow; 5 - Meadow; 6 - Woods – grass combination (orchard or tree farm)

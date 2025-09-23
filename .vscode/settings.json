@@ -3,5 +3,6 @@
         "!go",
         "FortranFixedForm",
         "FortranFreeForm"
-    ]
+    ],
+    "makefile.configureOnOpen": false
 }
