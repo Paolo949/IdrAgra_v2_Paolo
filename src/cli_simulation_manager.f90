@@ -48,8 +48,8 @@ module cli_simulation_manager!
     use cli_crop_parameters, only: read_all_crop_pars, destroy_infofeno_tab, check_pheno_parameters, k_cb_matrices
     use cli_save_outputs
     use cli_read_parameter
-    
-    implicit none!
+
+    implicit none
 
     ! Assignment statement overloading interface
     ! Help to initialize and update derived types
@@ -65,9 +65,9 @@ module cli_simulation_manager!
     interface assignment(=) !iniz_pheno
         module procedure init_pheno!
     end interface!
-    !
-    contains!
-    !
+
+    contains
+
     subroutine simulation_manager(pars,pars_TDx,info_spat,wat_src_tbl,info_sources, info_meteo, info_pheno, tab_CN2, tab_CN3,&
         & theta2_rice, sim_years,boundaries, debug, summary) !
         implicit none!
@@ -823,12 +823,18 @@ module cli_simulation_manager!
                 end if
                 
                 ! calculate average latitude
-                if (doy == 1) then 
-                    forall (i=1:size(meteo%lat,1), j=1:size(meteo%lat,2), meteo%lat(i,j)/=nan_r)!
-                        lat_sum = lat_sum + meteo%lat(i,j)
-                        lat_num = lat_num + 1
-                    end forall!
-                    lat_mean = lat_sum/lat_num
+!                if (doy == 1) then 
+!                    forall (i=1:size(meteo%lat,1), j=1:size(meteo%lat,2), meteo%lat(i,j)/=nan_r)!
+!                        lat_sum = lat_sum + meteo%lat(i,j)
+!                        lat_num = lat_num + 1
+!                    end forall!
+!                    lat_mean = lat_sum/lat_num
+!                end if
+                ! %PS%: updated, cleaner logic
+                if (doy == 1) then
+                    lat_sum = sum(meteo%lat, mask=meteo%lat /= nan_r)
+                    lat_num = count(meteo%lat /= nan_r)
+                    lat_mean = lat_sum / lat_num
                 end if
 
                 ! calculate day length

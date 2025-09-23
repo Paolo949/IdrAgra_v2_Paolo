@@ -178,6 +178,7 @@ program main!
 
     ! Prints simulation computing time
     call print_execution_time(t_start, t_stop)!
+    read(*, '(A)')
     !!
 end program main!
 

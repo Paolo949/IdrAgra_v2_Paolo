@@ -1,5 +1,5 @@
 ! TODO: some fixes
-module cli_save_outputs!
+module cli_save_outputs
     use mod_constants, only: sp, dp
     use mod_utility, only: seek_un, lower_case
     use mod_grid, only: grid_i, grid_r, print_mat_as_grid
@@ -7,25 +7,25 @@ module cli_save_outputs!
     use mod_parameters
     use cli_watsources
     use mod_crop_phenology
-    implicit none!
+    implicit none
 
-    type output!
+    type output
         integer::unit               ! unit linked to the file
         character(len=255)::fn      ! name of the file
-    end type output!
+    end type output
 
-    type coordinate!
+    type coordinate
         integer::row                 ! row cell coordinate
         integer::col                 ! col cell coordinate
-    end type coordinate!
+    end type coordinate
 
-    type cell_output!
+    type cell_output
         type(output)::file          !
         integer::num                ! cell id (only for reading)
         type(coordinate)::coord     !
-    end type cell_output!
+    end type cell_output
 
-    type output_table_list!
+    type output_table_list
         type(cell_output),dimension(:),pointer::sample_cells    ! attribute of each selected cells
         type(output)::et0_ws                                    ! ET0 weather stations
         type(output)::q_irr_units                               ! daily discharge for each irrigation units [m3/s]
@@ -41,23 +41,23 @@ module cli_save_outputs!
         type(cell_output),dimension(:),pointer::prod_info       ! productivity and crop parameters
         type(cell_output),dimension(:),pointer::cell_eva        ! evaporation process outputs
         type(cell_output),dimension(:),pointer::cell_cn         ! CN & runoff process outputs
-    end type output_table_list!
+    end type output_table_list
 
     type out_2d_mat
         character(len=255)::fn                                  ! name of the file
         real(dp),dimension(:,:),pointer::mat                    ! single data matrix
-    end type out_2d_mat!
+    end type out_2d_mat
 
     type out_3d_mat
         character(len=255)::fn                                  ! name of the file
         real(dp),dimension(:,:,:),pointer::mat                  ! data matrix per layer 
-    end type out_3d_mat!
+    end type out_3d_mat
     
     type out_4d_mat
         character(len=255)::fn                                  ! name of the file
         real(dp),dimension(:,:,:,:),pointer::mat                ! data matrix per layer and condiction
-    end type out_4d_mat!
-    
+    end type out_4d_mat
+
     ! TODO: check meaning
     type yield_t
         type(out_3d_mat):: biomass_pot                   ! potential biomass
